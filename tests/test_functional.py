@@ -21,3 +21,15 @@ def test_tenants_total_due_matches_apartment_costs():
     
     total_tenants_due = sum(ts.total_due_pln for ts in tenants_settlements)
     assert total_tenants_due == pytest.approx(apartment_costs)
+
+def test_get_tax_calculation():
+    manager = Manager(Parameters())
+
+    tax_jan_2025 = manager.get_tax(2025, 1, 0.085)
+    assert tax_jan_2025 == 638
+
+    tax_no_transfers = manager.get_tax(2024, 1, 0.085)
+    assert tax_no_transfers == 0
+
+    with pytest.raises(ValueError):
+        manager.get_tax(2025, 13, 0.085)
