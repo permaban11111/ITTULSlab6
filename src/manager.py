@@ -2,8 +2,13 @@ from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Tr
 from typing import List, Tuple
 
 class Manager:
-    def __init__(self, parameters: Parameters):
+    def __init__(self, parameters: Parameters, min_transfer_pln: float = -10000.0, max_transfer_pln: float = 10000.0):
         self.parameters = parameters 
+
+        # Limits for a single transfer amount; negative values are refunds.
+        self.min_transfer_pln = 0.0
+        self.max_transfer_pln = 0.0
+        self.set_transfer_limits(min_transfer_pln, max_transfer_pln)
 
         self.apartments = {}
         self.tenants = {}
@@ -17,6 +22,26 @@ class Manager:
         self.tenants = Tenant.from_json_file(self.parameters.tenants_json_path)
         self.transfers = Transfer.from_json_file(self.parameters.transfers_json_path)
         self.bills = Bill.from_json_file(self.parameters.bills_json_path)
+
+    def set_transfer_limits(self, min_transfer_pln: float, max_transfer_pln: float) -> None:
+        if min_transfer_pln > max_transfer_pln:
+            raise ValueError("Minimum transfer amount cannot be greater than maximum")
+        self.min_transfer_pln = min_transfer_pln
+        self.max_transfer_pln = max_transfer_pln
+
+    def validate_transfers(self) -> List[str]:
+        """Returns a list of error messages for transfers whose amount is outside
+        [min_transfer_pln, max_transfer_pln]. Empty list means all transfers are valid."""
+        errors = []
+        for index, transfer in enumerate(self.transfers):
+            if transfer.amount_pln < self.min_transfer_pln:
+                reason = f"below minimum {self.min_transfer_pln}"
+            elif transfer.amount_pln > self.max_transfer_pln:
+                reason = f"above maximum {self.max_transfer_pln}"
+            else:
+                continue
+            errors.append(f"Transfer #{index} (tenant: {transfer.tenant}, date: {transfer.date}): amount {transfer.amount_pln} PLN is {reason}")
+        return errors
 
     def check_tenants_apartment_keys(self) -> bool:
         for tenant in self.tenants.values():
