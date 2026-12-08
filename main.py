@@ -1,3 +1,4 @@
+import sys
 from src.manager import Manager
 from src.models import Parameters
 
@@ -62,12 +63,33 @@ def display_tenants(manager):
                 month_year = f"{transfer.settlement_month}/{transfer.settlement_year}" if transfer.settlement_month and transfer.settlement_year else "N/A"
                 print(f"      • {format_currency(transfer.amount_pln):>15}  Date: {transfer.date}  Period: {month_year}")
 
+def display_settlement(manager, apartment_key: str, year: int, month: int):
+    settlement = manager.get_settlement(apartment_key, year, month)
+    if settlement is None:
+        print(f"\nApartment '{apartment_key}' not found.")
+        return
+
+    print_section_header(f"SETTLEMENT: {apartment_key} ({month:02d}/{year})")
+    print(f"   Total Apartment Due: {format_currency(settlement.total_due_pln)}")
+
+    tenants_settlements = manager.create_tenants_settlements(settlement)
+    if tenants_settlements:
+        print_subsection_header("Tenants Settlements")
+        for ts in tenants_settlements:
+            print(f"      • {ts.tenant:<25} Due: {format_currency(ts.total_due_pln):>12}")
 
 if __name__ == '__main__':
     parameters = Parameters()
     manager = Manager(parameters)
-
-    display_apartments(manager)
-    display_tenants(manager)
+    if len(sys.argv) == 4:
+        apartment_key = sys.argv[1]
+        year = int(sys.argv[2])
+        month = int(sys.argv[3])
+        display_settlement(manager, apartment_key, year, month)
+    elif len(sys.argv) == 1:
+        display_apartments(manager)
+        display_tenants(manager)
+    else:
+        print("Usage: python main.py <apartment_key> <year> <month>")
     
     print(f"\n{'=' * 70}\n")
