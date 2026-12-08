@@ -1,3 +1,4 @@
+import pytest
 from src.models import Bill, Parameters, TenantSettlement, ApartmentSettlement, Transfer
 from src.manager import Manager
 
@@ -85,3 +86,44 @@ def test_apartment_has_any_bills():
 
     has_bills = manager.has_any_bills('apart-polanka', 2025, 3)
     assert has_bills == False
+
+def _transfer(amount: float, tenant: str = 'tenant-1', date: str = '2025-03-01') -> Transfer:
+    return Transfer(
+        tenant=tenant,
+        date=date,
+        settlement_year=2025,
+        settlement_month=3,
+        amount_pln=amount,
+        type=None
+    )
+def test_transfers_validation_no_errors_for_default_data():
+    manager = Manager(Parameters())
+
+    assert manager.validate_transfers() == []
+
+def test_transfers_validation_detects_extreme_values():
+    manager = Manager(Parameters())
+    manager.set_transfer_limits(-1000.0, 5000.0)
+
+    manager.transfers.append(_transfer(5000.01, tenant='tenant-2'))   # just above max
+    manager.transfers.append(_transfer(-1000.01, tenant='tenant-3'))  # refund just below min
+
+    errors = manager.validate_transfers()
+    assert len(errors) == 2
+    assert 'tenant-2' in errors[0]
+    assert 'tenant-3' in errors[1]
+
+def test_transfers_validation_boundary_values_are_allowed():
+    manager = Manager(Parameters())
+    manager.set_transfer_limits(-1000.0, 5000.0)
+
+    manager.transfers.append(_transfer(5000.0))
+    manager.transfers.append(_transfer(-1000.0))
+
+    assert manager.validate_transfers() == []
+
+def test_transfers_validation_invalid_limits():
+    manager = Manager(Parameters())
+
+    with pytest.raises(ValueError):
+        manager.set_transfer_limits(100.0, 10.0)
